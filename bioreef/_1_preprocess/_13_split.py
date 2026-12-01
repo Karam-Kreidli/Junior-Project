@@ -88,7 +88,7 @@ def _build_frame_index(search_dirs):
 
 
 def _load_rows(csv_path: str, img_dir: str, extra_img_dirs, filter_placeholders,
-               strict_images: bool = False):
+               strict_images: bool = False, group_column=None):
     """Read the metadata CSV into raw samples with resolved image paths.
     Each row -> {img_path, bbox(xywh), species, deployment}.
 
@@ -173,7 +173,8 @@ def _load_rows(csv_path: str, img_dir: str, extra_img_dirs, filter_placeholders,
             "img_path": img_path,
             "bbox": [x0, y0, x1 - x0, y1 - y0],  # xyxy -> xywh for ContextHarvester
             "species": sp,                        # full binomial = the class label
-            "deployment": deployment_id(fname),
+            # the leakage group: a CSV column (any dataset) or OzFish's deployment prefix
+            "deployment": str(row[group_column]) if group_column else deployment_id(fname),
             # Stable per-crop identity for the released split. Frame name alone
             # is NOT unique: one frame can hold several fish of the same species
             # (22,223 rows in seed-0 share a file_name), so file_name+species
@@ -340,8 +341,10 @@ def split_dataset(
     filter_placeholders: bool = True,
     extra_img_dirs: List[str] = None,
     strict_images: bool = False,
+    group_column: str = None,
 ):
-    """Build the leakage-safe deployment-grouped split.
+    """Build the leakage-safe deployment-grouped split. group_column: the CSV column whose
+    value keeps rows together (site, video, ...); None = OzFish's deployment from file_name.
 
     Inclusion rules (the benchmark definition): non-placeholder species with
     >=min_samples crops AND >=min_deployments distinct deployments.
@@ -351,7 +354,7 @@ def split_dataset(
     (xywh), class_idx, species, deployment.
     """
     raw = _load_rows(csv_path, img_dir, extra_img_dirs, filter_placeholders,
-                     strict_images=strict_images)
+                     strict_images=strict_images, group_column=group_column)
 
     kept_species = benchmark_species(raw, min_samples, min_deployments)
 
@@ -414,6 +417,7 @@ def split_from_config(cfg):
         filter_placeholders=cfg.filter_placeholders,
         extra_img_dirs=cfg.extra_img_dirs,
         strict_images=cfg.strict_images,
+        group_column=cfg.group_column,
     )
 
 

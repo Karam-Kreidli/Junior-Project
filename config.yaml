@@ -2,7 +2,8 @@
 # BioReef.ai: every setting, in one file. Paths are relative to the repo root.
 #
 #   pipeline:  read by scripts/_9_deploy (run_video.py, worker.py) and _5_end_to_end
-#   training:  read by scripts/_4_classifier/_41_train.py
+#   training:  read by scripts/_4_classifier/_41_train.py (OzFish; other datasets override
+#              the data keys with --dataset scripts/_4_classifier/datasets/<name>.yaml)
 #
 # Values here are the deployed / shipped ones; bioreef/config.py has the same defaults.
 # =============================================================================
@@ -49,6 +50,7 @@ training:
   ratios: [0.70, 0.15, 0.15]
   split_seed: 0
   strict_images: true                       # a missing frame stops the run
+  group_column: null                        # null = OzFish deployment from file_name (both cameras together)
 
   # --- model ---
   backbone: dinov3_huge                     # ViT-H+/16, ~840 M params
@@ -58,6 +60,7 @@ training:
   probe: mlp
 
   # --- loss: HSLM (species CE + genus/family on the marginalized distribution) ---
+  hslm: true
   family_weight: 3.0
   genus_weight: 2.0
   species_weight: 1.0

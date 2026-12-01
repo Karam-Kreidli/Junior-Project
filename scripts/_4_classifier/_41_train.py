@@ -1,8 +1,12 @@
 """
 Step 4.1: train the species classifier (the D6a recipe in config.yaml `training:`).
 
-    HF_TOKEN=... python scripts/_4_classifier/_41_train.py            # on the L40S VM, ~days
+    HF_TOKEN=... python scripts/_4_classifier/_41_train.py            # OzFish (config.yaml), L40S VM, ~days
+    python scripts/_4_classifier/_41_train.py --dataset scripts/_4_classifier/datasets/my_data.yaml
     python scripts/_4_classifier/_41_train.py --epochs 1               # smoke run
+
+A dataset file overrides only the data settings (see datasets/example.yaml); the model, loss
+and schedule stay the D6a recipe, so results are comparable across datasets.
 
 Writes to training.out_dir:
     checkpoint.pt   {"model", "idx_to_sp", "run_config"}: what pipeline.classifier_ckpt loads
@@ -40,9 +44,10 @@ def git_revision():
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", default=os.path.join(REPO, "config.yaml"))
+    ap.add_argument("--dataset", help="dataset yaml whose training: keys override config.yaml")
     ap.add_argument("--epochs", type=int, help="override (smoke runs)")
     a = ap.parse_args()
-    cfg = TrainingConfig.from_yaml(a.config)
+    cfg = TrainingConfig.from_yaml(a.config, a.dataset)
     if a.epochs:
         cfg = replace(cfg, epochs=a.epochs, warmup_epochs=min(cfg.warmup_epochs, a.epochs - 1))
     if not cfg.img_dir:

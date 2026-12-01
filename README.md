@@ -94,7 +94,13 @@ lifts rare species without retraining.
 
 ```bash
 python scripts/_4_classifier/_41_train.py     # config.yaml training: (VM, L40S 48 GB)
+python scripts/_4_classifier/_41_train.py --dataset scripts/_4_classifier/datasets/<name>.yaml
 ```
+
+Any other dataset trains the same architecture and recipe: copy
+`scripts/_4_classifier/datasets/example.yaml` and point it at a CSV of fish boxes on full images
+(`file_name, x0, y0, x1, y1, species`, optional `genus, family`, and a group column such as site
+or video so one scene never spans train and test). Without genus/family, set `hslm: false`.
 
 **5. Verdict per fish.** Each fish is classified when it appears and then every few frames.
 The probabilities are averaged over its track and summed up the taxonomy, and the verdict is

@@ -1,0 +1,23 @@
+# Train the D6a architecture and recipe on another dataset: copy this file, fill it in, run
+#   python scripts/_4_classifier/_41_train.py --dataset scripts/_4_classifier/datasets/<name>.yaml
+# Only the keys below change; everything else comes from config.yaml `training:` (the D6a
+# recipe), so every dataset is trained and scored the same way.
+#
+# The CSV needs one row per fish box, on full images (the model also reads the scene around
+# the fish):
+#   file_name, x0, y0, x1, y1, species            required (pixel box corners)
+#   genus, family                                 optional; without them set hslm: false
+#   <group column>                                recommended (site / video / camera drop)
+# `species` may be the epithet (genus is prepended) or the full binomial.
+
+training:
+  csv_path: path/to/annotations.csv
+  img_dir: path/to/images             # file_name is looked up here (subfolders in file_name work)
+  out_dir: runs/my_dataset
+  group_column: site                  # rows sharing a value never span train/val/test. Without
+                                      # one, near-duplicate frames of one fish leak into test.
+  min_samples: 20                     # a species needs >= this many boxes ...
+  min_deployments: 3                  # ... in >= this many groups to become a class
+  hslm: true                          # false if the CSV has no genus/family columns
+  strict_images: true
+  # backbone: dinov3                  # ViT-B instead of ViT-H+: hours instead of days, for quick comparisons

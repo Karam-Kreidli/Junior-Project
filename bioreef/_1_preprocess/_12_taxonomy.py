@@ -53,18 +53,30 @@ def canonical_family(binomial_name, family) -> str:
 
 def binomial(genus, species) -> str:
     """The class key: 'Genus epithet'. Never the bare epithet: 49 OzFish epithets are shared
-    across genera (e.g. 'niger' in 5 genera), which a bare key would merge into one class."""
+    across genera (e.g. 'niger' in 5 genera), which a bare key would merge into one class.
+    A species column that already holds the binomial is kept as is."""
     g = canonical_genus(genus)
     s = species.strip() if isinstance(species, str) else ""
-    return f"{g} {s}".strip() if g else s
+    if not g or s.startswith(g + " "):
+        return s
+    return f"{g} {s}".strip()
+
+
+def has_taxonomy(csv_path: str) -> bool:
+    return {"genus", "family"} <= set(pd.read_csv(csv_path, nrows=0).columns)
 
 
 def get_taxonomy_tree(csv_path: str) -> dict:
     """{binomial: {'genus', 'family', 'species'}} from the metadata CSV.
 
     A binomial listed under two different genera/families is an error in the metadata
-    and stops the run rather than silently keeping one of them."""
+    and stops the run rather than silently keeping one of them. A dataset with species
+    labels only gets each species as its own genus and family: hierarchical distance is
+    then 0 (right) or 3 (wrong) and genus/family accuracy equal top-1."""
     df = pd.read_csv(csv_path)
+    if not {"genus", "family"} <= set(df.columns):
+        return {s.strip(): {"genus": s.strip(), "family": s.strip(), "species": s.strip()}
+                for s in df["species"].dropna().astype(str)}
     tree = {}
     for g, s, f in df.dropna(subset=["species", "genus", "family"])[["genus", "species", "family"]].itertuples(index=False):
         name = binomial(g, s)

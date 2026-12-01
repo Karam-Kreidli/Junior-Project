@@ -19,7 +19,7 @@ import torch.optim as optim
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 
-from bioreef._1_preprocess._12_taxonomy import get_taxonomy_tree, taxonomy_maps
+from bioreef._1_preprocess._12_taxonomy import get_taxonomy_tree, has_taxonomy, taxonomy_maps
 from bioreef._1_preprocess._13_split import split_from_config
 from bioreef._1_preprocess._16_dataset import FishCropDataset
 from bioreef._4_classify._43_classifier import Classifier, ModelConfig
@@ -98,8 +98,13 @@ def train(cfg, device, log=print) -> dict:
     train_dl, val_dl, test_dl = loader(train_s, True), loader(val_s, False), loader(test_s, False)
 
     model = build_model(cfg, num_classes).to(device)
-    s2g, s2f, _, _ = taxonomy_maps(idx_to_sp, tree)
-    criterion = HSLMLoss(s2g, s2f, cfg.family_weight, cfg.genus_weight, cfg.species_weight).to(device)
+    if cfg.hslm:
+        if not has_taxonomy(cfg.csv_path):
+            raise ValueError(f"{cfg.csv_path} has no genus/family columns: set hslm: false")
+        s2g, s2f, _, _ = taxonomy_maps(idx_to_sp, tree)
+        criterion = HSLMLoss(s2g, s2f, cfg.family_weight, cfg.genus_weight, cfg.species_weight).to(device)
+    else:
+        criterion = torch.nn.CrossEntropyLoss()
     optimizer = optim.AdamW([p for p in model.parameters() if p.requires_grad],
                             lr=cfg.lr, weight_decay=WEIGHT_DECAY)
     scheduler = optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=cfg.epochs - cfg.warmup_epochs)

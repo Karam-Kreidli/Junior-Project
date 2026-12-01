@@ -70,6 +70,8 @@ class TrainingConfig:
     ratios: List[float] = field(default_factory=lambda: [0.70, 0.15, 0.15])
     split_seed: int = 0
     strict_images: bool = True               # a missing frame is an error, not a smaller benchmark
+    group_column: Optional[str] = None       # CSV column kept on one side of the split (site, video);
+                                             # None = OzFish deployment, read from file_name
 
     # model
     backbone: str = "dinov3_huge"            # ViT-H+/16 (gated on HuggingFace: set HF_TOKEN)
@@ -78,7 +80,8 @@ class TrainingConfig:
     unfreeze_blocks: int = -1                # -1 = full fine-tune
     probe: str = "mlp"                       # only used when context_levels = 0
 
-    # loss: HSLM = species CE + genus/family terms
+    # loss: HSLM = species CE + genus/family terms; false = plain CE (datasets without genus/family)
+    hslm: bool = True
     family_weight: float = 3.0
     genus_weight: float = 2.0
     species_weight: float = 1.0
@@ -103,5 +106,13 @@ class TrainingConfig:
             raise ValueError("context_levels must be 0, 1 or 3 and attention_depth >= 1")
 
     @classmethod
-    def from_yaml(cls, path: str = DEFAULT_CONFIG_PATH) -> "TrainingConfig":
-        return _from_yaml(cls, path, "training")
+    def from_yaml(cls, path: str = DEFAULT_CONFIG_PATH, dataset: Optional[str] = None) -> "TrainingConfig":
+        """`training:` from config.yaml; a dataset file's `training:` keys override it, so every
+        dataset trains the same architecture and recipe and differs only in its data settings."""
+        cfg = _from_yaml(cls, path, "training")
+        if dataset:
+            over = _from_yaml(cls, dataset, "training")
+            with open(dataset, "r", encoding="utf-8") as f:
+                keys = (yaml.safe_load(f) or {}).get("training") or {}
+            cfg = cls(**{**cfg.__dict__, **{k: getattr(over, k) for k in keys}})
+        return cfg
