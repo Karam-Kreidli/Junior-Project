@@ -1,131 +1,48 @@
-"""BioReefDataset — assembles the 4 preprocessing steps (split from data_factory)."""
+"""Training dataset: read the frame -> 4-stream context crops -> augment (train only) -> normalize.
+
+Crops are taken from the clean frame with the box, then augmented: augmenting the frame first
+would move the fish out of its (unchanged) box on flips and rotations."""
+
 import os
-import json
-import logging
-from typing import Dict, List, Optional, Tuple, Any
+import sys
 
 import cv2
-import numpy as np
-import torch
-import torch.nn as nn
-import torch.nn.functional as F
 from torch.utils.data import Dataset
-from PIL import Image
 
-logger = logging.getLogger("bioreef._1_preprocess")
-
-
-from bioreef._1_preprocess._11_restoration import WaterNetRestorer
-from bioreef._1_preprocess._12_context import ContextHarvester
-from bioreef._1_preprocess._14_taxonomy_parse import TaxonomicParser
-from bioreef._1_preprocess._13_augmentation import MarineAugmentor
+from bioreef._1_preprocess._14_context import ContextHarvester
+from bioreef._1_preprocess._15_augmentation import MarineAugmentor
 
 
-class BioReefDataset(Dataset):
-    """PyTorch Dataset for the full Stage-1 preprocessing per sample: load ->
-    (restore) -> (augment) -> 4-stream context crops -> ImageNet-normalized
-    tensors feeding DINOv2 + MCEAM. Returns {streams, labels, metadata}."""
+def safe_imread(path: str):
+    """cv2.imread without libjpeg/libpng stderr spam on damaged frames."""
+    fd = sys.stderr.fileno()
+    saved = os.dup(fd)
+    devnull = os.open(os.devnull, os.O_WRONLY)
+    os.dup2(devnull, fd)
+    os.close(devnull)
+    try:
+        return cv2.imread(path, cv2.IMREAD_COLOR)
+    finally:
+        os.dup2(saved, fd)
+        os.close(saved)
 
-    def __init__(
-        self,
-        annotations: List[Dict[str, Any]],
-        taxonomy_map: Dict[str, Dict[str, str]],
-        config: Optional[Dict] = None,
-        restore: bool = True,
-        augment: bool = True,  # False for eval
-    ):
-        config = config or {}
-        data_cfg = config.get("data", {})
-        aug_cfg = config.get("augmentation", {})
-        wn_cfg = config.get("waternet", {})
 
-        # Step 1: Taxonomic Parser
-        self.parser = TaxonomicParser(
-            taxonomy_map=taxonomy_map,
-            filter_labels=config.get("taxonomy", {}).get("filter_labels"),
-            frame_width=data_cfg.get("frame_width", 1920),
-            frame_height=data_cfg.get("frame_height", 1080),
-        )
-        self.samples = self.parser.parse_annotations(annotations)
+class FishCropDataset(Dataset):
+    def __init__(self, samples, is_train=True):
+        self.samples = samples
+        self.harvester = ContextHarvester()
+        self.augmentor = MarineAugmentor(enabled=is_train)
 
-        # Step 2: Water-Net Restorer
-        self.restorer = WaterNetRestorer(
-            checkpoint_path=wn_cfg.get("checkpoint_path"),
-        ) if restore else None
-
-        # Step 3 & 4: Context Harvester (cropping + normalization)
-        self.harvester = ContextHarvester(
-            crop_scales=data_cfg.get("crop_scales", [1, 3, 5]),
-            target_resolution=data_cfg.get("target_resolution", 224),
-            small_object_threshold=data_cfg.get("small_object_threshold", 0.05),
-            highres_initial=data_cfg.get("highres_initial_crop", 512),
-            include_full_frame=data_cfg.get("include_full_frame", True),
-        )
-
-        # Step 5: Marine Augmentor
-        self.augmentor = MarineAugmentor(
-            **{k: v for k, v in aug_cfg.items() if k != "enabled"},
-            enabled=augment and aug_cfg.get("enabled", True),
-        ) if augment else None
-
-        # Image cache (optional, disabled by default for memory)
-        self._image_cache: Dict[str, np.ndarray] = {}
-
-        logger.info(
-            f"BioReefDataset initialized: {len(self.samples)} samples, "
-            f"restore={restore}, augment={augment}."
-        )
-
-    def _load_image(self, path: str) -> np.ndarray:
-        """Load and optionally cache a frame image."""
-        if path in self._image_cache:
-            return self._image_cache[path]
-
-        image = cv2.imread(path, cv2.IMREAD_COLOR)
-        if image is None:
-            raise FileNotFoundError(f"Could not load image: {path}")
-
-        return image
-
-    def __len__(self) -> int:
+    def __len__(self):
         return len(self.samples)
 
-    def __getitem__(self, idx: int) -> Dict[str, Any]:
-        """One preprocessed sample: {streams: 4x Tensor(3,224,224),
-        labels: {family,genus,species} ints, metadata}."""
-        sample = self.samples[idx]
-        frame = self._load_image(sample["image_path"])
-
-        # Step 2: Spectral restoration
-        if self.restorer is not None:
-            frame = self.restorer(frame)
-
-        # Step 5: Augmentation (applied to full frame before cropping)
-        if self.augmentor is not None:
-            frame = self.augmentor(frame)
-
-        # Steps 3 & 4: Context Harvester (crop + normalize)
-        streams = self.harvester.harvest(frame, sample["bbox"])
-
-        return {
-            "streams": streams,
-            "labels": sample["label_vector"],
-            "metadata": {
-                "species_name": sample["species_name"],
-                "taxonomy": sample["taxonomy"],
-                "bbox": sample["bbox"],
-                "image_path": sample["image_path"],
-            },
-        }
-
-    @property
-    def num_families(self) -> int:
-        return self.parser.num_families
-
-    @property
-    def num_genera(self) -> int:
-        return self.parser.num_genera
-
-    @property
-    def num_species(self) -> int:
-        return self.parser.num_species
+    def __getitem__(self, idx):
+        s = self.samples[idx]
+        frame = safe_imread(s["img_path"])
+        if frame is None:
+            # Never substitute a blank frame: in val/test the model would be scored on it.
+            raise RuntimeError(f"failed to decode image: {s['img_path']} (species={s['species']}). "
+                               "The file is likely truncated or corrupt; repair or remove it.")
+        crops = self.harvester.harvest_uint8(frame, s["bbox"])
+        crops = self.augmentor.transform_streams(crops)   # no-op when is_train=False
+        return {"streams": self.harvester.normalize_streams(crops), "label": s["class_idx"]}

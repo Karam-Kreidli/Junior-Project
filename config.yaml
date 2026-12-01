@@ -1,119 +1,74 @@
 # =============================================================================
-# BioReef.ai — Pipeline Configuration
-# =============================================================================
-# Single control center for the whole pipeline. Edit values here; the pipelines
-# read them.
+# BioReef.ai: every setting, in one file. Paths are relative to the repo root.
 #
-#   inference:  python inference/inference_pipeline.py            (reads this file)
-#   training:   torchrun scripts/training/train_stage1.py         (reads this file)
-#   override file location with --config <path>.
+#   pipeline:  read by scripts/_9_deploy (run_video.py, worker.py) and _5_end_to_end
+#   training:  read by scripts/_4_classifier/_41_train.py
 #
-# This config targets the CORRECTED pipeline (KNOWN_BUGS #1-13 fixed): the class
-# key is the full binomial (→ ~329 classes at min_samples 20, not the old merged
-# ~256), crops are augmented AFTER cropping, BGR→RGB is fixed, CB-Focal/HSLM are
-# corrected. The old shipped checkpoint (bioreef_stage1.pt) was trained WITH those
-# bugs and is retired — Stage 1 must be RETRAINED on this config before inference
-# uses the new weights (see "Stage 1 (classifier)" note under inference).
+# Values here are the deployed / shipped ones; bioreef/config.py has the same defaults.
 # =============================================================================
 
-# ---- Shared (used by both training and inference) ---------------------------
-shared:
-  # Full OzFish metadata CSV. Training derives its own binomial-keyed, placeholder-
-  # filtered, min_samples class set from this (split_dataset). The old 256-class
-  # subset (frame_metadata_subset.csv) existed only to match the retired
-  # checkpoint's merged label space — not used by the corrected pipeline.
-  csv_path: frame_metadata.csv
-  min_samples: 20
-  device: null            # null → cuda if available; or "cuda:0" / "cuda:1" / "cpu"
-  apply_waternet: false   # #14: keep WaterNet OFF for the detector (hurts recall ~5.6pp)
+pipeline:
+  device: null                              # null -> cuda if available
+  csv_path: frame_metadata.csv              # OzFish taxonomy, for the genus/family fallback
 
-# ---- Inference pipeline -----------------------------------------------------
-inference:
-  # --- input ---
-  video: null                       # path to a single clip, OR set frames_dir
-  frames_dir: null                  # list of frame dirs (alternative to video)
-  video_id: null                    # cache key / output name; null → derived
+  # --- step 2: detector (RF-DETR Medium) ---
+  # ft1a = CFD fine-tuned on the team's labelled OzFish frames: test F1 0.723 -> 0.858 at
+  # conf 0.4, small fish 0.508 -> 0.784 (scripts/_2_detector). Not in git; null -> CFD.
+  detector_ckpt: models/rfdetr_medium_ft1a.pth
+  detector_size: medium
+  conf_threshold: 0.3                       # boxes below this never reach the tracker
+  fast_inference: true                      # classifier bf16, RF-DETR traced fp16 (CUDA only)
 
-  # --- detector (Stage 0) ---
-  detector_backend: rfdetr          # rfdetr | yolo
-  detection_ckpt: models/rfdetr_medium_ft1a.pth   # fine-tune ft1a (not in git); null → CFD
-  rfdetr_size: medium               # medium | small | nano
-  imgsz: 960                        # yolo only
-  conf_threshold: 0.3               # detection confidence floor
-
-  # --- Stage 1 (classifier) ---
-  # The retrain is DONE. This is D6a: DINOv3 ViT-H+/16 (~840 M), full fine-tune,
-  # lr 2.5e-6, 321 binomial classes, trained in the research repo on the
-  # leakage-safe OzFish split. It replaces the retired bioreef_stage1.pt, which
-  # was trained with KNOWN_BUGS #1-13 and whose ~256-class merged head does not
-  # match this label space. Both checkpoint formats still load (see
-  # _9_pipeline/models.py) -- the old file works if you point this back at it.
-  # Weights are NOT in git (~3.5 GB); see models/README.md for provenance.
-  stage1_ckpt: models/d6a_stage1.pt
-
-  # Post-hoc logit adjustment for the long tail (Menon 2020 / Balanced Softmax).
-  # Subtracts tau * log(class_prior) from the raw logits before Stage-2 softmax.
-  # No retraining: it changes the decision rule, not the weights, so tau stays
-  # tunable here. On the D6a test set tau=1.0 trades top-1 0.8756 -> 0.8712 for
-  # tail 0.5800 -> 0.6722 and mistake-severity 1.7152 -> 1.6532; raise it toward
-  # 1.5 for still more tail at more top-1 cost. Set tau to 0 to disable.
-  stage1_prior: models/d6a_prior.json
-  stage1_logit_tau: 1.0
-
-  # --- Stage 2 (tracker: SU-T, motion-only) ---
-  track_thresh: 0.5        # re-tuned on ft1a boxes, 953 labelled OzFish tracks, metrics.md 2026-11-19 (SU-T paper: 0.6)
+  # --- step 3: tracker (SU-T, motion only) ---
+  # swept with conf_threshold on ft1a boxes over 953 labelled tracks (scripts/_3_tracker)
+  track_thresh: 0.5                         # conf to start a track; 0.1..this only extends one
   iou_threshold: 0.35
-  max_age: 30
-  min_hits: 3
-  stitch_max_gap: 0         # offline track joining, max frames apart (0 = off; ~neutral when tested)
-  min_tracklet_len: 16
-  max_tracklet_len: 30
+  max_age: 30                               # frames a lost track survives
+  min_hits: 3                               # matches before a track is reported
 
-  # --- Stage 2 aggregation (#5 hierarchical fallback) ---
-  species_thresh: 0.50
-  genus_thresh: 0.60
-  family_thresh: 0.0       # 0: no "unidentified"; a fish below the genus bar gets its best family, labelled as family
+  # --- step 4: classifier (D6a: DINOv3 ViT-H+ + MCEAM, 321 species) ---
+  classifier_ckpt: models/d6a_stage1.pt     # ~3.5 GB, not in git; needs HF_TOKEN
+  classifier_prior: models/d6a_prior.json   # train class frequencies
+  logit_tau: 1.0                            # logits -= tau*log(prior): tail 0.580 -> 0.672,
+                                            # top-1 0.8756 -> 0.8712; 0 = raw model
+  classify_every: 3                         # each fish when it appears, then every N frames
 
-  # --- Stage 3 (future) ---
-  run_stage3: false
+  # --- step 5: one verdict per fish ---
+  species_thresh: 0.50                      # report the species if its mean prob clears this,
+  genus_thresh: 0.60                        # else the genus,
+  family_thresh: 0.0                        # else the family (0: never "unidentified")
 
-  # --- output / cache ---
-  output_dir: outputs/detections
-  cache_dir: outputs/cache          # null disables stage caching
-  no_cache: false
-  from_stage: preprocess            # preprocess | stage1 | stage2 | stage3
-  to_stage: stage2
-
-# ---- Training pipeline (Stage 1) --------------------------------------------
-# DDP multi-GPU trainer — launch with torchrun, e.g.:
-#   torchrun --nproc_per_node=2 scripts/training/train_stage1.py
-# Every knob below is read via TrainingConfig.from_yaml (merged over `shared:`).
 training:
-  # Full CSV (inherited from shared); split_dataset does the binomial-key,
-  # placeholder, image-on-disk and min_samples filtering itself → ~329 classes.
+  # --- data: the OzFish benchmark split (321 species, deployment-grouped) ---
   csv_path: frame_metadata.csv
-  img_dir: data_oz/frames_waternet_1
-  use_waternet: false               # #14: WaterNet off (matches the eval path)
+  img_dir: ""                               # OzFish frames dir (VM: ~/Desktop/Senior_Group/bioreef/bioreef/data/frames)
+  extra_img_dirs: []
+  min_samples: 20                           # species with >= 20 crops ...
+  min_deployments: 3                        # ... in >= 3 deployments
+  filter_placeholders: true                 # drop sp. / cf. / unidentified
+  ratios: [0.70, 0.15, 0.15]
+  split_seed: 0
+  strict_images: true                       # a missing frame stops the run
 
-  epochs: null                      # null → 30 standard / 10 decoupled
-  batch_size: 8                     # per-rank
-  warmup_epochs: 3
-  ema_decay: 0.999
+  # --- model ---
+  backbone: dinov3_huge                     # ViT-H+/16, ~840 M params
+  context_levels: 3                         # roi + 3x + 5x + full frame
+  attention_depth: 1
+  unfreeze_blocks: -1                       # full fine-tune
+  probe: mlp
 
-  # --- loss: HSLM ON (the corrected hierarchy loss is the point of the retrain) --
-  # HSLM adds the marginalized genus/family terms on top of the (now-correct)
-  # CB-Focal species term; the taxonomy tree is binomial-keyed so genus/family
-  # align with the class head. Missing taxonomy is now FATAL (KNOWN_BUGS #8), so
-  # a mis-keyed tree fails loudly instead of silently training a flat head.
-  hslm: true
-  family_weight: 3.0                # coarse errors penalised more (trades top-1 for HD)
+  # --- loss: HSLM (species CE + genus/family on the marginalized distribution) ---
+  family_weight: 3.0
   genus_weight: 2.0
   species_weight: 1.0
-  beta: 0.99                        # CB-Focal effective-number smoothing
-  gamma: 1.0                        # CB-Focal focal gamma
 
-  # --- decoupled head re-training (optional, off by default) ---
-  # Two-stage long-tail trick: train the full model, then re-train only the head
-  # with class-balanced sampling from `checkpoint`. Leave off for a standard run.
-  decouple: false
-  checkpoint: bioreef_stage1_ddp.pt # only used when decouple: true
+  # --- schedule (D6a) ---
+  epochs: 60
+  warmup_epochs: 3
+  batch_size: 8
+  lr: 2.5e-6
+  augment: true
+  seed: 1
+  num_workers: 8                            # data loading is the bottleneck on the VM
+  device: null
+  out_dir: runs/classifier

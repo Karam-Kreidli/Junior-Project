@@ -1,0 +1,18 @@
+# BioReef.ai. Python 3.10+, CUDA GPU for training and for real-time inference.
+torch>=2.1
+torchvision>=0.16
+transformers>=4.56          # DINOv3 backbone (gated: set HF_TOKEN)
+rfdetr>=1.2                 # fish detector
+filterpy>=1.4.5             # SU-T tracker
+lapx>=0.5                   # SU-T tracker (imported as `lap`)
+opencv-python>=4.8          # needs the FFMPEG backend for the OzFish MJPEG clips
+numpy>=1.24
+scipy>=1.10
+pandas>=2.0
+pyyaml>=6.0
+pillow>=10.0
+tqdm>=4.65
+
+# only for labelling (scripts/_2_detector/_24_upload_tasks.py)
+# cvat-sdk
+# only for the annotated video (scripts/_9_deploy): ffmpeg on PATH (conda install -c conda-forge ffmpeg)

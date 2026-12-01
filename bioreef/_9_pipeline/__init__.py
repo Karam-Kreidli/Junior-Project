@@ -1,7 +1,8 @@
 """
-BioReef.ai pipeline primitives.
+The deployed chain over one video (steps 1 -> 5).
 
-Stage-level inference functions that scripts orchestrate. Keeping them in the
-library (rather than in the CLI scripts) means scripts never import from each
-other — they all import from here.
+    models                 load detector, classifier (+ logit prior), taxonomy once
+    _91_detect_classify    pass 1: detect every frame, track, classify each fish every N frames
+    _92_track_verdicts     pass 2: track the stored boxes, one verdict per fish
+    _93_run                run_video(): both passes + MaxN / diversity summary
 """

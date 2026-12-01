@@ -1,25 +1,38 @@
-# Editor directories and files
+# local data, weights and run outputs (never in git; AIMS clips are private)
+data/
+models/*
+!models/README.md
+!models/d6a_prior.json
+runs/
+outputs/
+*.pt
+*.pth
+
+# detector fine-tune: frames, CVAT tasks, datasets, training runs
+scripts/_2_detector/frames/
+scripts/_2_detector/cvat_tasks/
+scripts/_2_detector/team/
+scripts/_2_detector/returned/
+scripts/_2_detector/dataset*/
+scripts/_2_detector/runs/
+scripts/_2_detector/*.tar
+scripts/_2_detector/eval_results.csv
+
+# tracker: raw CVAT exports (labels/tracks.csv is the committed result) and detection caches
+scripts/_3_tracker/labels/annotations_raw/
+scripts/_3_tracker/cache*/
+scripts/_3_tracker/*results*.csv
+
+# end-to-end test outputs
+scripts/_5_end_to_end/anchor_*
+scripts/_5_end_to_end/frame60_diag_*
+scripts/_5_end_to_end/diag_misses/
+
+# local notes and tools
+context/
+graphify-out/
+__pycache__/
 .vscode/*
 !.vscode/extensions.json
 .idea
 .DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
-
-# training run-output dirs at the repo root (NOT the bioreef/training source
-# package or scripts/training). Anchored to root so it can't swallow packages.
-
-__pycache__/
-*.pt
-context/
-annotations/
-extract_frames.py
-outputs/
-models/
-# graphify knowledge-graph outputs (local build artifacts)
-graphify-out/
-data/
-models/
