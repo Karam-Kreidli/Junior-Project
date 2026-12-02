@@ -5,7 +5,7 @@ Run the deployed pipeline on one video and render what it reports (no demo-only 
     one verdict per fish, MaxN) -> draw boxes, IDs and verdicts -> H.264 mp4
 
 Each fish is labelled with its verdict over the whole clip: species, or genus/family when
-the evidence is weaker. Settings come from config.yaml (`pipeline:`).
+the evidence is weaker. Settings come from config.yaml (`inference:`).
 
 Writes to --out_dir:
     annotated.mp4   the annotated video
@@ -13,7 +13,7 @@ Writes to --out_dir:
     summary.json    per-species MaxN + richness / Shannon / Simpson
     keyframes/*.png a few stills
 
-    python scripts/_9_deploy/run_video.py --video clip.mp4 --out_dir out
+    python scripts/_9_inference/run_video.py --video clip.mp4 --out_dir out
 """
 
 import argparse
@@ -31,9 +31,9 @@ import cv2
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, REPO)
 from bioreef._1_preprocess._11_frames import VideoFrames  # noqa: E402
-from bioreef._9_pipeline._93_run import run_video  # noqa: E402
-from bioreef._9_pipeline.models import load_models  # noqa: E402
-from bioreef.config import PipelineConfig  # noqa: E402
+from bioreef._9_inference_pipeline._93_run import run_video  # noqa: E402
+from bioreef._9_inference_pipeline.models import load_models  # noqa: E402
+from bioreef.config import InferenceConfig  # noqa: E402
 
 
 def color_for_id(track_id: int):
@@ -139,7 +139,7 @@ def main():
     a = ap.parse_args()
     video, out_dir, config = map(os.path.abspath, (a.video, a.out_dir, a.config))
     os.chdir(REPO)                       # config.yaml paths are relative to the repo root
-    cfg = PipelineConfig.from_yaml(config)
+    cfg = InferenceConfig.from_yaml(config)
     models = load_models(cfg)
     summary, _, _, out_path = process_video(video, out_dir, models, cfg, a.keyframe_every)
     print(json.dumps(summary, indent=2))

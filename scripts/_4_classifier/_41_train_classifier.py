@@ -1,16 +1,16 @@
 """
 Step 4.1: train the species classifier (the D6a recipe in config.yaml `training:`).
 
-    HF_TOKEN=... python scripts/_4_classifier/_41_train.py            # OzFish (config.yaml), L40S VM, ~days
-    python scripts/_4_classifier/_41_train.py --dataset scripts/_4_classifier/datasets/my_data.yaml
-    python scripts/_4_classifier/_41_train.py --epochs 1               # smoke run
+    HF_TOKEN=... python scripts/_4_classifier/_41_train_classifier.py            # OzFish (config.yaml), L40S VM, ~days
+    python scripts/_4_classifier/_41_train_classifier.py --dataset scripts/_4_classifier/datasets/my_data.yaml
+    python scripts/_4_classifier/_41_train_classifier.py --epochs 1               # smoke run
 
 A dataset file overrides only the data settings (see datasets/example.yaml); the model, loss
 and schedule stay the D6a recipe, so results are comparable across datasets.
 
 Writes to training.out_dir:
-    checkpoint.pt   {"model", "idx_to_sp", "run_config"}: what pipeline.classifier_ckpt loads
-    prior.json      train class frequencies: what pipeline.classifier_prior loads
+    checkpoint.pt   {"model", "idx_to_sp", "run_config"}: what inference.classifier_ckpt loads
+    prior.json      train class frequencies: what inference.classifier_prior loads
     metrics.json    test + best-val metric panel, best epoch, config, git revision
 
 D6a itself (models/d6a_stage1.pt) came from this recipe at seed 1 in the research repo, whose
@@ -28,7 +28,7 @@ import torch
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, REPO)
-from bioreef._4_classify._46_train import set_seed, train  # noqa: E402
+from bioreef._4_classify._46_training_pipeline import set_seed, train  # noqa: E402
 from bioreef.config import TrainingConfig  # noqa: E402
 
 

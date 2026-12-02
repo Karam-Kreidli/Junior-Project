@@ -1,5 +1,5 @@
 # Train the D6a architecture and recipe on another dataset: copy this file, fill it in, run
-#   python scripts/_4_classifier/_41_train.py --dataset scripts/_4_classifier/datasets/<name>.yaml
+#   python scripts/_4_classifier/_41_train_classifier.py --dataset scripts/_4_classifier/datasets/<name>.yaml
 # Only the keys below change; everything else comes from config.yaml `training:` (the D6a
 # recipe), so every dataset is trained and scored the same way.
 #

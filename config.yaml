@@ -1,14 +1,14 @@
 # =============================================================================
 # BioReef.ai: every setting, in one file. Paths are relative to the repo root.
 #
-#   pipeline:  read by scripts/_9_deploy (run_video.py, worker.py) and _5_end_to_end
-#   training:  read by scripts/_4_classifier/_41_train.py (OzFish; other datasets override
+#   inference: read by scripts/_9_inference (run_video.py, worker.py) and _5_end_to_end
+#   training:  read by scripts/_4_classifier/_41_train_classifier.py (OzFish; other datasets override
 #              the data keys with --dataset scripts/_4_classifier/datasets/<name>.yaml)
 #
 # Values here are the deployed / shipped ones; bioreef/config.py has the same defaults.
 # =============================================================================
 
-pipeline:
+inference:
   device: null                              # null -> cuda if available
   csv_path: frame_metadata.csv              # OzFish taxonomy, for the genus/family fallback
 

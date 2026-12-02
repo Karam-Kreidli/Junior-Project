@@ -2,7 +2,7 @@
 Every knob, read from config.yaml (repo root). Dataclass defaults = the deployed values, so a
 script that builds a config without the file still runs the shipped system.
 
-    PipelineConfig.from_yaml()   `pipeline:` section   (detector, classifier, tracker, verdicts)
+    InferenceConfig.from_yaml()   `inference:` section   (detector, classifier, tracker, verdicts)
     TrainingConfig.from_yaml()   `training:` section   (the D6a recipe + the benchmark split)
 
 Unknown keys are an error: a typo would otherwise silently run with the default.
@@ -26,7 +26,7 @@ def _from_yaml(cls, path: str, section: str):
 
 
 @dataclass
-class PipelineConfig:
+class InferenceConfig:
     device: Optional[str] = None             # None -> cuda if available
     csv_path: str = "frame_metadata.csv"     # OzFish metadata: taxonomy for the genus/family fallback
 
@@ -54,8 +54,8 @@ class PipelineConfig:
     family_thresh: float = 0.0               # 0: never "unidentified", fall back to the best family
 
     @classmethod
-    def from_yaml(cls, path: str = DEFAULT_CONFIG_PATH) -> "PipelineConfig":
-        return _from_yaml(cls, path, "pipeline")
+    def from_yaml(cls, path: str = DEFAULT_CONFIG_PATH) -> "InferenceConfig":
+        return _from_yaml(cls, path, "inference")
 
 
 @dataclass

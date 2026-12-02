@@ -4,7 +4,7 @@ How D6a was chosen. The classifier was developed in a separate research repo (re
 its paper panel is public at
 [ozfish-finegrained-classification-benchmark](https://github.com/Karam-Kreidli/ozfish-finegrained-classification-benchmark).
 The winning recipe's training code now lives in this repo (`bioreef/_4_classify`,
-`scripts/_4_classifier/_41_train.py`); this folder keeps the evidence for every run that
+`scripts/_4_classifier/_41_train_classifier.py`); this folder keeps the evidence for every run that
 led to it. Run ids and `scripts/run.py` / `configs/runs/` in `MANIFEST.md` refer to the
 research repo.
 

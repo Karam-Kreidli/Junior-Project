@@ -21,26 +21,36 @@ video ─▶ 1 frames ─▶ 2 detect ─▶ 3 track ─▶ 4 classify ─▶ 5 
 ## Layout
 
 Everything is numbered in the order the data flows. `bioreef/` is the library, `scripts/`
-holds the steps you run, with the same numbers.
+holds the steps you run, with the same numbers. There are two pipelines:
+
+| | library | run it with | config |
+|---|---|---|---|
+| **training** (classifier) | `bioreef/_4_classify/_46_training_pipeline.py` | `scripts/_4_classifier/_41_train_classifier.py` | `training:` |
+| **inference** (video in, counts out) | `bioreef/_9_inference_pipeline/` | `scripts/_9_inference/run_video.py`, `worker.py` | `inference:` |
+
+The detector has its own training scripts (`scripts/_2_detector/_26_train_detector.py`); the
+tracker has no weights, only settings swept in `scripts/_3_tracker`.
 
 ```
 bioreef/
   _1_preprocess/  _11_frames  _12_taxonomy  _13_split  _14_context  _15_augmentation  _16_dataset
   _2_detect/      _21_detector
   _3_track/       _31_track  _32_sut_tracker  sut/
-  _4_classify/    _41_backbone  _42_mceam  _43_classifier  _44_hslm_loss  _45_metrics  _46_train
+  _4_classify/    _41_backbone  _42_mceam  _43_classifier  _44_hslm_loss  _45_metrics
+                  _46_training_pipeline         <- TRAINING
   _5_aggregate/   _51_verdict  _52_counts
-  _9_pipeline/    _91_detect_classify  _92_track_verdicts  _93_run  models
-  config.py       every setting, read from config.yaml
+  _9_inference_pipeline/                        <- INFERENCE
+                  _91_detect_classify  _92_track_verdicts  _93_run  models
+  config.py       InferenceConfig + TrainingConfig, read from config.yaml
 scripts/
   _1_data/        clip index for the OzFish videos
   _2_detector/    _21 select frames → _22 pre-label → _23 drop crowded → _24 upload to CVAT
                   → (team labels) → _25 build dataset → _26 train → _27 evaluate → _28 second test set
   _3_tracker/     _31 collect labels → _32 cache detections → _33 score → _34 sweep settings
-  _4_classifier/  _41 train; research/ = every classifier run that led to D6a
-  _5_end_to_end/  _51 anchor test → _52 frame-60 diagnostic
-  _9_deploy/      run_video (annotated mp4 + JSON), worker (website queue)
-config.yaml       pipeline: and training: settings
+  _4_classifier/  _41_train_classifier (TRAINING); datasets/; research/ = every run that led to D6a
+  _5_end_to_end/  _51 anchor test → _52 frame-60 diagnostic (scores the inference pipeline)
+  _9_inference/   run_video (annotated mp4 + JSON), worker (website queue)  (INFERENCE)
+config.yaml       inference: and training: settings
 models/           weights (not in git, see models/README.md)
 ```
 
@@ -93,8 +103,8 @@ species, trained with the HSLM loss so genus and family mistakes cost more. It c
 lifts rare species without retraining.
 
 ```bash
-python scripts/_4_classifier/_41_train.py     # config.yaml training: (VM, L40S 48 GB)
-python scripts/_4_classifier/_41_train.py --dataset scripts/_4_classifier/datasets/<name>.yaml
+python scripts/_4_classifier/_41_train_classifier.py     # config.yaml training: (VM, L40S 48 GB)
+python scripts/_4_classifier/_41_train_classifier.py --dataset scripts/_4_classifier/datasets/<name>.yaml
 ```
 
 Any other dataset trains the same architecture and recipe: copy
@@ -110,19 +120,19 @@ MaxN per species (most individuals in one frame) gives richness, Shannon and Sim
 **Run it.**
 
 ```bash
-python scripts/_9_deploy/run_video.py --video clip.mp4 --out_dir out    # annotated.mp4, fish.json, summary.json
-python scripts/_9_deploy/worker.py      # VM: serves the website's upload queue (SUPABASE_URL, SUPABASE_SERVICE_KEY)
+python scripts/_9_inference/run_video.py --video clip.mp4 --out_dir out    # annotated.mp4, fish.json, summary.json
+python scripts/_9_inference/worker.py      # VM: serves the website's upload queue (SUPABASE_URL, SUPABASE_SERVICE_KEY)
 python scripts/_5_end_to_end/_51_anchor_test.py --clips <stage3_clips> --name ft1a   # whole-pipeline score
 ```
 
 In code:
 
 ```python
-from bioreef.config import PipelineConfig
-from bioreef._9_pipeline.models import load_models
-from bioreef._9_pipeline._93_run import run_video
+from bioreef.config import InferenceConfig
+from bioreef._9_inference_pipeline.models import load_models
+from bioreef._9_inference_pipeline._93_run import run_video
 
-cfg = PipelineConfig.from_yaml("config.yaml")
+cfg = InferenceConfig.from_yaml("config.yaml")
 result = run_video("clip.mp4", load_models(cfg), cfg)
 result.verdicts, result.summary["maxn"]
 ```

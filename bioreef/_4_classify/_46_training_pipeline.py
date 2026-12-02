@@ -1,5 +1,5 @@
 """
-Step 4 training: the D6a recipe on one GPU (run by scripts/_4_classifier/_41_train.py).
+Step 4 training: the D6a recipe on one GPU (run by scripts/_4_classifier/_41_train_classifier.py).
 
     deployment-grouped split -> Classifier (DINOv3 ViT-H+ + MCEAM, full fine-tune)
     -> AdamW (weight decay 0.01), linear warm-up then cosine, AMP, EMA 0.999 of the weights

@@ -138,12 +138,12 @@ def main():
 
     os.chdir(REPO)
     sys.path.insert(0, str(REPO))
-    from bioreef.config import PipelineConfig
-    from bioreef._9_pipeline.models import load_models
-    from bioreef._9_pipeline._91_detect_classify import detect_and_classify
-    from bioreef._9_pipeline._92_track_verdicts import track_and_name
+    from bioreef.config import InferenceConfig
+    from bioreef._9_inference_pipeline.models import load_models
+    from bioreef._9_inference_pipeline._91_detect_classify import detect_and_classify
+    from bioreef._9_inference_pipeline._92_track_verdicts import track_and_name
 
-    cfg = PipelineConfig.from_yaml(a.config)
+    cfg = InferenceConfig.from_yaml(a.config)
     if a.detector:
         cfg.detector_ckpt = a.detector
     cfg_argmax = dataclasses.replace(cfg, species_thresh=0.0)   # same tracks, verdict = plain argmax species

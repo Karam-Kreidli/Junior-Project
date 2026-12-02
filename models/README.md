@@ -26,7 +26,7 @@ head over **321 species**, fully fine-tuned end to end.
 | params | 874,472,258 (all trainable) |
 | data | OzFish, deployment-grouped split, 321 species |
 
-The recipe is `training:` in `config.yaml`; `scripts/_4_classifier/_41_train.py` trains it and
+The recipe is `training:` in `config.yaml`; `scripts/_4_classifier/_41_train_classifier.py` trains it and
 writes the same checkpoint format: `{model, idx_to_sp, run_config}`, where `model` is the full
 `Classifier.state_dict()`, backbone included, because a fine-tuned backbone *is* the model.
 The architecture is still built from HuggingFace first, so loading needs `HF_TOKEN` too.
@@ -36,7 +36,7 @@ The architecture is still built from HuggingFace first, so loading needs `HF_TOK
 Train class frequencies in class-index order (the logit column order), plus the species
 mapping they belong to; a mismatch with the checkpoint stops the pipeline at load. At inference
 the classifier computes `logits - tau * log(prior)` (Menon et al. 2020). This changes the
-**decision rule, not the weights**, so tau stays tunable (`pipeline.logit_tau`) and `tau = 0`
+**decision rule, not the weights**, so tau stays tunable (`inference.logit_tau`) and `tau = 0`
 is the raw model. The trainer writes this file as `prior.json` for every new run.
 
 At `tau = 1.0` on the OzFish test split:

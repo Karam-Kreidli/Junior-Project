@@ -110,13 +110,13 @@ def score(gt, pred, dets):
 
 
 def main():
-    from bioreef.config import PipelineConfig
+    from bioreef.config import InferenceConfig
     ap = argparse.ArgumentParser()
     ap.add_argument("--labels", default=str(LABELS))
     ap.add_argument("--cache", default="cache", help="detection cache folder (one per detector)")
     ap.add_argument("--config", default=str(REPO / "config.yaml"))
     a = ap.parse_args()
-    cfg = PipelineConfig.from_yaml(a.config)
+    cfg = InferenceConfig.from_yaml(a.config)
 
     labels = load_labels(a.labels)
     clips = [(c, g) for c, g in labels.items() if g and cache_path(c, a.cache).exists()]

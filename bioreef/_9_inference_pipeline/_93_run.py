@@ -5,11 +5,11 @@ The deployed pipeline on one video:
                -> track (3) + verdict per fish (5)        pass 2, _92
                -> MaxN, richness, Shannon, Simpson (5)
 
-    models = load_models(PipelineConfig.from_yaml())
+    models = load_models(InferenceConfig.from_yaml())
     result = run_video("clip.mp4", models, cfg)
     result.tracks, result.verdicts, result.summary
 
-Rendering the annotated video and the dashboard upload live in scripts/_9_deploy.
+Rendering the annotated video and the dashboard upload live in scripts/_9_inference.
 """
 
 from dataclasses import dataclass
@@ -17,8 +17,8 @@ from typing import Callable, List, Optional
 
 from bioreef._1_preprocess._11_frames import VideoFrames
 from bioreef._5_aggregate._52_counts import biodiversity
-from bioreef._9_pipeline._91_detect_classify import Detections, detect_and_classify
-from bioreef._9_pipeline._92_track_verdicts import track_and_name
+from bioreef._9_inference_pipeline._91_detect_classify import Detections, detect_and_classify
+from bioreef._9_inference_pipeline._92_track_verdicts import track_and_name
 
 
 @dataclass

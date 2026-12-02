@@ -15,7 +15,7 @@ Env:
                            to the frontend: it bypasses row-level security.
 
 Usage (in tmux, conda env bioreef_deploy, from the repo root):
-    python scripts/_9_deploy/worker.py
+    python scripts/_9_inference/worker.py
 """
 
 import json
@@ -32,8 +32,8 @@ import urllib.request
 from dataclasses import asdict, replace
 
 from run_video import REPO, process_video          # also puts the repo root on sys.path
-from bioreef._9_pipeline.models import load_models
-from bioreef.config import PipelineConfig
+from bioreef._9_inference_pipeline.models import load_models
+from bioreef.config import InferenceConfig
 
 URL = os.environ["SUPABASE_URL"].rstrip("/")
 KEY = os.environ["SUPABASE_SERVICE_KEY"]
@@ -135,7 +135,7 @@ def main():
     os.chdir(REPO)                   # config.yaml paths are relative to the repo root
     # classify_every 10 (config: 3): D6a dominates the run time; each track is still classified
     # when it appears and its verdict averages several frames
-    cfg = replace(PipelineConfig.from_yaml(), classify_every=10)
+    cfg = replace(InferenceConfig.from_yaml(), classify_every=10)
     print(f"Loading models... detector {cfg.detector_ckpt} (conf {cfg.conf_threshold}), "
           f"classifier {cfg.classifier_ckpt} (logit tau {cfg.logit_tau}), track start {cfg.track_thresh}, "
           f"code {git_version()}", flush=True)

@@ -3,7 +3,7 @@
 Train-only by construction: transform_streams is a no-op when enabled=False, and the
 dataset passes is_train through to enabled (so val/test get raw crops).
 Augmentation randomness draws from NumPy's global RNG — seed it via
-bioreef._4_classify._46_train.set_seed for reproducibility.
+bioreef._4_classify._46_training_pipeline.set_seed for reproducibility.
 """
 
 import logging

@@ -1,5 +1,6 @@
 """
-The deployed chain over one video (steps 1 -> 5).
+The INFERENCE pipeline: the deployed chain over one video (steps 1 -> 5).
+Training lives in bioreef/_4_classify/_46_training_pipeline.py.
 
     models                 load detector, classifier (+ logit prior), taxonomy once
     _91_detect_classify    pass 1: detect every frame, track, classify each fish every N frames
