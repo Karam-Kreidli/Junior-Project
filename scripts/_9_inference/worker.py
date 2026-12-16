@@ -6,7 +6,8 @@ pipeline on each (process_video from run_video.py) and writes the results
 back. All traffic is outbound from the VM, so it needs no open port.
 
     dashboard upload -> datasets row -> trigger queues a `runs` row (pending)
-    worker: claim_run -> download -> process_video -> upload annotated mp4 -> finish_run
+    worker: claim_run -> download -> process_video -> upload annotated mp4 + annotations zip
+            -> finish_run   (the zip sits next to the mp4: <annotated>.mp4 -> <annotated>_annotations.zip)
 
 Env:
     SUPABASE_URL           https://<ref>.supabase.co
@@ -67,10 +68,10 @@ def download(storage_path, dest):
         shutil.copyfileobj(r, f)
 
 
-def upload(src, storage_path):
+def upload(src, storage_path, content_type="video/mp4"):
     with open(src, "rb") as f:
         call("POST", f"/storage/v1/object/{BUCKET}/{urllib.parse.quote(storage_path)}", f.read(),
-             {"Content-Type": "video/mp4", "x-upsert": "true"})
+             {"Content-Type": content_type, "x-upsert": "true"})
 
 
 def cleanup_guests():
@@ -121,11 +122,12 @@ def handle(job, models, cfg):
                 last[0] = time.time()
                 set_run(run_id, progress=round(frac, 3))
 
-        summary, verdicts, tracks, rendered = process_video(
+        summary, verdicts, tracks, rendered, tracks_zip = process_video(
             video, os.path.join(tmp, "out"), models, cfg, progress=progress)
         set_run(run_id, progress=0.95)
         annotated_path = f"{job['user_id']}/{job['dataset_id']}_{run_id}.mp4"
         upload(rendered, annotated_path)            # already H.264 (run_video.open_h264_writer)
+        upload(tracks_zip, annotated_path[:-4] + "_annotations.zip", "application/zip")
         call("POST", "/rest/v1/rpc/finish_run",
              {"p_run": run_id, "p_result": result_payload(summary, verdicts, tracks, annotated_path, cfg)})
     print(f"  done: {summary['fish_tracked']} fish, richness {summary['richness']}", flush=True)

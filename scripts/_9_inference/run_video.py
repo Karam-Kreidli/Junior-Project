@@ -11,6 +11,7 @@ Writes to --out_dir:
     annotated.mp4   the annotated video
     fish.json       one verdict per fish (track)
     summary.json    per-species MaxN + richness / Shannon / Simpson
+    annotations.zip every fish's full track: CSV, JSON and CVAT XML (annotations.py)
     keyframes/*.png a few stills
 
     python scripts/_9_inference/run_video.py --video clip.mp4 --out_dir out
@@ -34,6 +35,7 @@ from bioreef._1_preprocess._11_frames import VideoFrames  # noqa: E402
 from bioreef._9_inference_pipeline._93_run import run_video  # noqa: E402
 from bioreef._9_inference_pipeline.models import load_models  # noqa: E402
 from bioreef.config import InferenceConfig  # noqa: E402
+from annotations import write_zip  # noqa: E402
 
 
 def color_for_id(track_id: int):
@@ -97,7 +99,7 @@ def open_h264_writer(path, w, h, fps):
 def process_video(video, out_dir, models, cfg, keyframe_every=30, progress=None):
     """Pipeline + render. Shared by this CLI and the dashboard worker. progress(fraction) runs
     0 -> 0.9 over the pipeline and 0.9 -> 0.95 over rendering.
-    Returns (summary, verdicts, tracks, annotated_video_path)."""
+    Returns (summary, verdicts, tracks, annotated_video_path, annotations_zip_path)."""
     os.makedirs(os.path.join(out_dir, "keyframes"), exist_ok=True)
     r = run_video(video, models, cfg, progress=(lambda f: progress(0.9 * f)) if progress else None)
     by_id = {v["track_id"]: v for v in r.verdicts}
@@ -109,8 +111,9 @@ def process_video(video, out_dir, models, cfg, keyframe_every=30, progress=None)
 
     out_path = os.path.join(out_dir, "annotated.mp4")
     src = VideoFrames(video)
-    writer, seen = None, set()
+    writer, seen, n_frames = None, set(), 0
     for f, frame in src:
+        n_frames = f + 1
         if writer is None:
             writer = open_h264_writer(out_path, frame.shape[1], frame.shape[0], r.fps)
         if progress and f % 100 == 0:
@@ -127,7 +130,10 @@ def process_video(video, out_dir, models, cfg, keyframe_every=30, progress=None)
     summary = {"video": os.path.basename(video), **r.summary}
     json.dump(r.verdicts, open(os.path.join(out_dir, "fish.json"), "w"), indent=2)
     json.dump(summary, open(os.path.join(out_dir, "summary.json"), "w"), indent=2)
-    return summary, r.verdicts, r.tracks, out_path
+    h, w = frame.shape[:2]
+    zip_path = write_zip(os.path.join(out_dir, "annotations.zip"), r.tracks, r.verdicts,
+                         os.path.basename(video), r.fps, n_frames, w, h)
+    return summary, r.verdicts, r.tracks, out_path, zip_path
 
 
 def main():
@@ -141,9 +147,10 @@ def main():
     os.chdir(REPO)                       # config.yaml paths are relative to the repo root
     cfg = InferenceConfig.from_yaml(config)
     models = load_models(cfg)
-    summary, _, _, out_path = process_video(video, out_dir, models, cfg, a.keyframe_every)
+    summary, _, _, out_path, zip_path = process_video(video, out_dir, models, cfg, a.keyframe_every)
     print(json.dumps(summary, indent=2))
     print(f"Video -> {out_path}")
+    print(f"Tracks -> {zip_path}")
 
 
 if __name__ == "__main__":

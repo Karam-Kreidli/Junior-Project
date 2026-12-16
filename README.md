@@ -120,7 +120,7 @@ MaxN per species (most individuals in one frame) gives richness, Shannon and Sim
 **Run it.**
 
 ```bash
-python scripts/_9_inference/run_video.py --video clip.mp4 --out_dir out    # annotated.mp4, fish.json, summary.json
+python scripts/_9_inference/run_video.py --video clip.mp4 --out_dir out    # annotated.mp4, fish.json, summary.json, annotations.zip (tracks: CSV, JSON, CVAT XML)
 python scripts/_9_inference/worker.py      # VM: serves the website's upload queue (SUPABASE_URL, SUPABASE_SERVICE_KEY)
 python scripts/_5_end_to_end/_51_anchor_test.py --clips <stage3_clips> --name ft1a   # whole-pipeline score
 ```
